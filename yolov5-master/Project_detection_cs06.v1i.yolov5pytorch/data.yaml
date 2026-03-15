@@ -1,0 +1,13 @@
+train: ../train/images
+val: ../valid/images
+test: ../test/images
+
+nc: 2
+names: ['walk-in', 'walk-out']
+
+roboflow:
+  workspace: projectdetect
+  project: project_detection_cs06
+  version: 1
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/projectdetect/project_detection_cs06/dataset/1

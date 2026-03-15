@@ -1,0 +1,12 @@
+names:
+- head_human
+nc: 1
+roboflow:
+  license: CC BY 4.0
+  project: detect5-ijola
+  url: https://universe.roboflow.com/detect4-tbwf9/detect5-ijola/dataset/1
+  version: 1
+  workspace: detect4-tbwf9
+test: Detect5-1/test/images
+train: Detect5-1/train/images
+val: Detect5-1/valid/images

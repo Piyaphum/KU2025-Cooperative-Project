@@ -1,0 +1,94 @@
+import cv2
+import numpy as np
+
+# โหลดโมเดล YOLO
+model_path = 'best3.pt'  # ใส่ path ของโมเดล YOLO ที่คุณใช้
+net = cv2.dnn.readNet(model_path)
+
+# กำหนดเส้นกึ่งกลางของภาพ
+def get_center_line(frame):
+    h, w, _ = frame.shape
+    return h // 2
+
+# ฟังก์ชันวาดข้อความ
+def draw_label(frame, label, x, y, color=(0, 255, 0)):
+    font_scale = 0.5
+    thickness = 1
+    cv2.putText(frame, label, (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, font_scale, color, thickness)
+
+# การตรวจจับวัตถุด้วย YOLO
+def detect_objects(frame):
+    blob = cv2.dnn.blobFromImage(frame, 1/255.0, (416, 416), swapRB=True, crop=False)
+    net.setInput(blob)
+    outputs = net.forward(net.getUnconnectedOutLayersNames())
+    return outputs
+
+# ระบบนับคน
+count_in = 0
+count_out = 0
+
+# โหลดวิดีโอสำหรับตรวจจับ
+input_video_path = 'copy_7F897CDD-D22E-41E2-B919-453C65409AF5.mov'  # ใส่ path ของวิดีโอที่ต้องการตรวจจับ
+output_video_path = 'output_video.mp4'  # ชื่อไฟล์วิดีโอผลลัพธ์
+cap = cv2.VideoCapture(input_video_path)
+
+# ตรวจสอบว่ากำลังโหลดวิดีโอสำเร็จ
+if not cap.isOpened():
+    print("ไม่สามารถเปิดวิดีโอได้")
+    exit()
+
+# กำหนดการตั้งค่าของวิดีโอเอาต์พุต
+fourcc = cv2.VideoWriter_fourcc(*'mp4v')  # ใช้โค้ดสำหรับเขียนไฟล์วิดีโอ
+fps = int(cap.get(cv2.CAP_PROP_FPS))
+width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+out = cv2.VideoWriter(output_video_path, fourcc, fps, (width, height))
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    center_line = get_center_line(frame)
+    cv2.line(frame, (0, center_line), (frame.shape[1], center_line), (0, 255, 255), 2)
+
+    outputs = detect_objects(frame)
+    h, w, _ = frame.shape
+
+    for output in outputs:
+        for detection in output:
+            scores = detection[5:]
+            class_id = np.argmax(scores)
+            confidence = scores[class_id]
+            
+            if confidence > 0.5 and class_id == 0:  # เฉพาะ class `head_human`
+                box = detection[0:4] * np.array([w, h, w, h])
+                (center_x, center_y, width, height) = box.astype('int')
+                x = int(center_x - (width / 2))
+                y = int(center_y - (height / 2))
+
+                # ตรวจสอบตำแหน่ง
+                if center_y > center_line:
+                    draw_label(frame, 'walkout', x, y)
+                    count_out += 1
+                else:
+                    draw_label(frame, 'walkin', x, y)
+                    count_in += 1
+
+                cv2.rectangle(frame, (x, y), (x + int(width), y + int(height)), (255, 0, 0), 2)
+
+    # แสดงจำนวนคนเข้าและออก
+    cv2.putText(frame, f'Walk-in: {count_in}', (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+    cv2.putText(frame, f'Walk-out: {count_out}', (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
+
+    # บันทึกเฟรมในวิดีโอผลลัพธ์
+    out.write(frame)
+
+    # แสดงวิดีโอในหน้าต่าง (ตัวเลือก)
+    cv2.imshow('YOLO Person Counter', frame)
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+cap.release()
+out.release()
+cv2.destroyAllWindows()
